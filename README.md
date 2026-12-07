@@ -33,7 +33,7 @@ POST 使用 `Content-Type: application/json` 和对象正文。GET 使用表中�
 | `POST /round/open` | `round`、`cells`、`base` 初稿映射 | `revision` 为原初稿修订 |
 | `POST /station/checkout` | `round`、`station`、正式 `revision` | 当前工作副本画格与修订 |
 | `GET /station/view` | `round`、`station` | 当前工作副本画格与修订 |
-| `POST /station/edit` | `round`、`station`、`id`、`kind`、`cells`，画笔另有 `color` | `frame`、当前笔的 `payload`、本地 `sequence` |
+| `POST /station/edit` | `round`、`station`、`id`、`kind`、`cells`，画笔另有 `color`；收回另有 `target` | `frame`、当前笔的 `payload`、本地 `sequence` |
 | `GET /station/upload` | `round`、`station`、`id` | 原登记的 `payload` |
 | `POST /sync/upload` | `round`、工作站生成的 `payload` | `accepted` 原执，或 HTTP 202 `pending` 与 `missing` |
 | `GET /sync/receipt` | `round`、`station`、`id` | 已存原执或待核记录 |
@@ -42,7 +42,9 @@ POST 使用 `Content-Type: application/json` 和对象正文。GET 使用表中�
 | `POST /exhibit/seal` | `round`、请求 `id`、正式 `revision` | `sample` 和原正式修订 |
 | `GET /exhibit/retrieve` | `sample` | 原正式修订、有序 `cells` 和 `provenance` |
 
-`kind` 取 `paint` 或 `erase`。交件保留轮次、站号、原号、类别和格区。画笔交件含 `color`。擦笔交件含 `targets`，为每个选中格提供来源或 `null`。上传时把 `payload` 原样放进外层请求，外层 `round` 必须与交件轮次相同。正式原执带 `status: accepted` 和该次 `revision`，擦笔原执还包含逐格实际归属。查看待核记录也返回 HTTP 202，待核响应没有正式修订。印样来源摘要使用正式修订及有序印格的紧凑 UTF-8 JSON 的 SHA-256，键排序，印格顺序保持。印样中的原笔来源随格画一并复领。
+`kind` 取 `paint`、`erase` 或 `trim`。交件保留轮次、站号、原号、类别和格区。画笔交件含 `color`。擦笔交件含 `targets`，为每个选中格提供来源或 `null`。收回（`trim`）交件含 `target`（原画笔的 `{round, station, id}`）和 `original`（完整原画笔交件），其格区必须是原画笔格区的非空真子集，每支原笔只可收回一次。上传时把 `payload` 原样放进外层请求，外层 `round` 必须与交件轮次相同。正式原执带 `status: accepted` 和该次 `revision`，擦笔原执还包含逐格实际归属；收回原执另带 `target` 和布尔 `admitted_original`。查看待核记录也返回 HTTP 202，待核响应没有正式修订。印样来源摘要使用正式修订及有序印格的紧凑 UTF-8 JSON 的 SHA-256，键排序，印格顺序保持。印样中的原笔来源随格画一并复领。
+
+全馆采用一种首纳口径，可由服务启动参数 `--admission separate|bundled`（默认 `separate`，亦可经 `MURAL_ADMISSION_POLICY` 环境变量指定）按轮配置。`separate` 口径下收回可先于原画笔确认，保留格在原笔交件前不能领画；`bundled` 口径下收回确认时一并首纳原画笔的保留格，原笔原执与收回原执指向同一正式修订。两种口径下，已收回的格都永久退出该原笔的作用范围：迟到原件、旧擦笔和撤擦都不会让该笔在这些格恢复。
 
 非法格区、色号、来源及非正式修订返回 HTTP 400。未知轮次、修订、原号或样号返回 HTTP 404。同号异参、撤待核擦笔、用新撤擦号再次撤回同一擦笔返回 HTTP 409。错误对象的 `error` 字段给出业务错误码。每次拒绝保全已有画面、原件、原执及封存件。
 

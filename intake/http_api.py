@@ -8,6 +8,7 @@ from composition.erasures import install_erase_store
 from composition.layers import install_layer_store
 from composition.retract import install_retraction_store, retract_erasure
 from composition.revisions import get_current_wall, install_revision_store
+from composition.trims import install_policy_store, install_trim_store
 from exhibit.retrieve import retrieve_exhibit
 from exhibit.seal import install_seal_store, seal_exhibit
 from exhibit.snapshot import install_snapshot_store
@@ -20,6 +21,7 @@ from station.checkout import checkout
 from station.erase import erase
 from station.journal import get_checkout, get_upload_payload, install_station_store
 from station.paint import paint
+from station.trim import trim as trim_edit
 from station.view import render_station_view
 from wall.layout import install_layout_store
 from wall.releases import install_release_store
@@ -30,7 +32,8 @@ def initialize_database(path):
     installers = (install_round_store, install_layout_store, install_release_store,
                   install_layer_store, install_erase_store, install_revision_store,
                   install_station_store, install_pending_store, install_receipt_store,
-                  install_retraction_store, install_snapshot_store, install_seal_store)
+                  install_retraction_store, install_snapshot_store, install_seal_store,
+                  install_policy_store, install_trim_store)
     with closing(open_database(path)) as db, write_transaction(db):
         for install in installers:
             install(db)
@@ -52,6 +55,12 @@ def _dispatch_write(db, path, data):
         if kind == 'erase':
             require_fields(data, *fields)
             return erase(db, data['round'], data['station'], data['id'], data['cells'])
+        if kind == 'trim':
+            require_fields(data, *fields, 'target')
+            target = data['target']
+            if not isinstance(target, str):
+                raise BusinessError('invalid_target')
+            return trim_edit(db, data['round'], data['station'], data['id'], target, data['cells'])
         raise BusinessError('invalid_kind')
     if path == '/sync/upload':
         require_fields(data, 'round', 'payload')

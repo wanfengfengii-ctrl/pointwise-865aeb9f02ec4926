@@ -1,11 +1,21 @@
 import argparse
 import json
 import unittest
+from contextlib import closing
 
+from composition.trims import ADMISSION_BUNDLED, configure_admission_policy
+from intake.transaction import open_database, write_transaction
 from tests.support import LEFT, RIGHT, WallCase, base, cell, stroke
 
 
 class WallScenario(WallCase):
+    policy = "separate"
+
+    def setUp(self):
+        super().setUp()
+        if self.policy == ADMISSION_BUNDLED:
+            with closing(open_database(self.db_path)) as db, write_transaction(db):
+                configure_admission_policy(db, "R", ADMISSION_BUNDLED)
     def prepare(self):
         initial = self.open_wall()
         for station in ("甲", "乙"):

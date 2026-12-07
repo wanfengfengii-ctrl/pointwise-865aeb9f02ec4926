@@ -49,13 +49,18 @@ class UploadEnvelope:
     cells: tuple[str, ...]
     color: str | None
     targets: dict[str, PaintOrigin | None]
+    target: UploadKey | None = None
+    original: dict | None = None
 
     def as_dict(self):
         doc = {**self.key.as_dict(), 'kind': self.kind, 'cells': list(self.cells)}
         if self.kind == 'paint':
             doc['color'] = self.color
-        else:
+        elif self.kind == 'erase':
             doc['targets'] = targets_document(self.targets)
+        else:
+            doc['target'] = self.target.as_dict()
+            doc['original'] = self.original
         return doc
 
 
@@ -74,6 +79,26 @@ def _read_origin(value):
     return origin
 
 
+def _read_key_reference(value):
+    if not isinstance(value, dict):
+        raise BusinessError('invalid_target')
+    return read_key(require_fields(value, 'round', 'station', 'id'))
+
+
+def _read_trim(data, key):
+    require_fields(data, 'round', 'station', 'id', 'kind', 'cells', 'target', 'original')
+    target = _read_key_reference(data['target'])
+    original = data['original']
+    if not isinstance(original, dict):
+        raise BusinessError('invalid_original')
+    if original.get('kind') != 'paint':
+        raise BusinessError('invalid_original')
+    original_key = read_key(original)
+    if original_key != target:
+        raise BusinessError('invalid_target')
+    return target, original
+
+
 def parse_upload(data):
     base_fields = ('round', 'station', 'id', 'kind', 'cells')
     kind = data.get('kind') if isinstance(data, dict) else None
@@ -81,6 +106,8 @@ def parse_upload(data):
         require_fields(data, *base_fields, 'color')
     elif kind == 'erase':
         require_fields(data, *base_fields, 'targets')
+    elif kind == 'trim':
+        require_fields(data, *base_fields, 'target', 'original')
     else:
         raise BusinessError('invalid_kind')
     key = read_key(data)
@@ -91,6 +118,9 @@ def parse_upload(data):
         if not isinstance(data['color'], str):
             raise BusinessError('invalid_color')
         return UploadEnvelope(key, kind, cells, data['color'], {})
+    if kind == 'trim':
+        target, original = _read_trim(data, key)
+        return UploadEnvelope(key, kind, cells, None, {}, target, original)
     require_fields(data['targets'], *cells)
     targets = {cell: _read_origin(data['targets'][cell]) for cell in cells}
     return UploadEnvelope(key, kind, cells, None, targets)

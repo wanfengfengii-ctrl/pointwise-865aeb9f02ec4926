@@ -31,10 +31,16 @@ def render_station_view(db, checkout, through=None):
     for edit in list_edits(db, checkout, through):
         payload = edit.payload
         sequence = edit.sequence
-        if payload['kind'] == 'paint':
+        kind = payload['kind']
+        if kind == 'paint':
             origin = make_station_origin(checkout.round_id, checkout.station, payload['id'])
             for cell in payload['cells']:
                 stacks[cell].append(PaintLayer(cell, payload['color'], origin))
+        elif kind == 'trim':
+            reference = payload['target']
+            origin = make_station_origin(checkout.round_id, reference['station'], reference['id'])
+            for cell in payload['cells']:
+                stacks[cell] = [layer for layer in stacks[cell] if layer.origin != origin]
         else:
             for cell in payload['cells']:
                 if stacks[cell]:
